@@ -1,0 +1,105 @@
+% ============================================================
+% Section 3: Method
+% ============================================================
+\section{Method}
+\label{sec:method}
+
+We describe the quantum circuit architecture, the classical baselines, and the training protocol.
+All models are trained on the task $(a + b) \bmod 23$, where $a, b \in \{0, 1, \ldots, 22\}$.
+
+\subsection{Binary Input Encoding}
+\label{sec:method-encoding}
+
+Each integer $a \in \{0, \ldots, 22\}$ is encoded into $n_{\text{bits}} = \lceil \log_2 23 \rceil = 5$ binary digits.
+The two inputs $(a, b)$ are concatenated into a 10-dimensional binary vector $\bm{x} \in \{0, 1\}^{10}$, which is loaded onto 10 qubits via trainable-angle encoding:
+\begin{equation}
+  \label{eq:encoding}
+  \ket{\psi_0(\bm{x})} = \bigotimes_{i=1}^{10} R_Y(x_i \cdot s_i) \ket{0},
+\end{equation}
+where $s_i$ are learnable scaling parameters initialized to $\pi$.
+Qubits 1--5 encode $a$ and qubits 6--10 encode $b$.
+Binary encoding keeps the qubit count logarithmic in the modulus, allowing classical simulation of the full circuit.
+
+\subsection{CZ Entangling Circuit}
+\label{sec:method-circuit}
+
+The circuit consists of $L$ layers, each containing parameterized single-qubit rotations followed by CZ entangling gates.
+In each layer $\ell$:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+  \item Apply $R_Y(\theta_{i,\ell})$ and $R_Z(\phi_{i,\ell})$ to each qubit $i \in \{1, \ldots, 10\}$.
+  \item Apply CZ gates according to a fixed topology (described below).
+\end{enumerate}
+After the final layer, one additional round of $R_Y$/$R_Z$ rotations is applied without entangling gates.
+
+\paragraph{CZ topology.}
+Each layer applies 20 CZ gates: 10 inter-token gates connecting matching and shifted bit positions between the two 5-qubit registers, and 10 intra-token gates forming a ring within each register (see Appendix~\ref{app:topology} for the complete gate list).
+This topology ensures all qubits can influence each other within a few layers.
+
+\paragraph{Parameter count.}
+Each layer contributes $10 \times 2 = 20$ rotation parameters, plus 10 input scaling parameters and one final rotation round of 20 parameters.
+A circuit with $L$ layers has $(L + 1) \times 20 + 10$ quantum parameters.
+Adding the classical readout head (described below), a 9-layer circuit has 463 trainable parameters in total.
+
+\subsection{Classical Readout Head}
+\label{sec:method-readout}
+
+After executing the circuit, we measure the Pauli-$Z$ expectation values $\langle Z_i \rangle$ for all 10 qubits, producing a 10-dimensional real vector $\bm{z} \in [-1, 1]^{10}$.
+A trainable linear layer $W \in \mathbb{R}^{23 \times 10}$ (with bias) maps $\bm{z}$ to logits over the 23 output classes:
+\begin{equation}
+  \label{eq:readout}
+  \bm{o} = W \bm{z} + \bm{b}, \quad \hat{y} = \arg\max_c \; o_c.
+\end{equation}
+The readout head contributes $23 \times 10 + 23 = 253$ parameters.
+
+\subsection{Training Protocol}
+\label{sec:method-training}
+
+\paragraph{Data split.}
+The full dataset consists of $23^2 = 529$ pairs $(a, b)$ with labels $(a + b) \bmod 23$.
+We use a 70/30 train/test split (370 training, 159 test examples), following the standard grokking setup \citep{power2022grokking}.
+The split is randomized per seed.
+
+\paragraph{Optimization.}
+All quantum models are trained with AdamW \citep{loshchilov2019decoupled} using learning rate $\eta = 0.05$ and \emph{no weight decay} ($\lambda = 0$).
+We use mini-batches of size 64, sampling without replacement from the training set at each step.
+Gradients are computed via adjoint differentiation on the \texttt{lightning.qubit} backend of PennyLane \citep{bergholm2018pennylane}.
+
+\paragraph{Classical baselines.}
+The primary classical baseline is a 1-layer transformer with $d_{\text{model}} = 32$, 2 attention heads, and causal masking, following the standard grokking architecture \citep{power2022grokking, nanda2023progress}.
+Inputs are tokenized as $(a, b, \texttt{=})$ with learned token and positional embeddings.
+The classical model has 14{,}304 parameters and is trained with AdamW ($\eta = 10^{-3}$, $\lambda = 1.0$, $\beta_2 = 0.98$) using full-batch gradient descent.
+
+\paragraph{Grokking criterion.}
+We define a model as having ``grokked'' if (i) its training accuracy has reached $\geq$99\% at some earlier step, and (ii) its test accuracy subsequently exceeds 90\%, consistent with the delayed-generalization definition of \citet{power2022grokking}.
+We additionally require that test accuracy remain above 50\% at the grok step to filter transient spikes.
+The ``grok step'' is the first training step satisfying these criteria.
+
+\subsection{Entanglement Entropy Tracking}
+\label{sec:method-ee}
+
+We compute the bipartite EE (Eq.~\ref{eq:ee}) every 500 steps during training, splitting the 10 qubits into the two 5-qubit input registers.
+For each measurement, we obtain the full statevector for 10 training inputs, compute $\rho_A$ via partial trace, and average the von Neumann entropy.
+The maximum EE under this bipartition is 5 bits.
+
+Table~\ref{tab:models} summarizes the model configurations used in our experiments.
+
+\begin{table}[t]
+  \centering
+  \caption{Model configurations. ``Q'' = quantum, ``C'' = classical transformer, ``PS'' = product state (no CZ gates). Parameter counts include all trainable parameters (quantum rotations, input scaling, and readout head for quantum models; all weights for classical models).}
+  \label{tab:models}
+  \small
+  \begin{tabular}{llrrrr}
+    \toprule
+    \textbf{Model} & \textbf{Type} & \textbf{Layers} & \textbf{Params} & \textbf{LR} & \textbf{WD} \\
+    \midrule
+    Q-3L  & PQC + CZ   & 3  & 343  & 0.05 & 0.0 \\
+    Q-6L  & PQC + CZ   & 6  & 403  & 0.05 & 0.0 \\
+    Q-9L  & PQC + CZ   & 9  & 463  & 0.05 & 0.0 \\
+    Q-12L & PQC + CZ   & 12 & 523  & 0.05 & 0.0 \\
+    PS-3L & PQC (no CZ) & 3  & 343  & 0.05 & 0.0 \\
+    \midrule
+    C-$d$32    & Transformer & 1 & 14{,}304 & $10^{-3}$ & 1.0 \\
+    C-$d$4     & Transformer & 1 & 444      & $10^{-3}$ & 1.0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

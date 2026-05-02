@@ -1,0 +1,32 @@
+% ============================================================
+% Section 1: Introduction
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+Grokking, the phenomenon in which a neural network first memorizes its training data and then---after a prolonged period of apparent stagnation---suddenly generalizes to held-out examples, was first reported by \citet{power2022grokking} on small algorithmic tasks including modular arithmetic.
+Since then, grokking has attracted significant interest as a window into how neural networks transition from memorization to generalization \citep{nanda2023progress, liu2023omnigrok}.
+A recurring theme in this literature is the central role of \emph{explicit regularization}: weight decay appears necessary for classical models to escape the memorization regime and discover generalizing solutions \citep{theis2023understanding}.
+
+In parallel, parameterized quantum circuits (PQCs) have emerged as a class of machine learning models with fundamentally different inductive biases from classical networks \citep{schuld2019quantum, cerezo2021variational}.
+PQCs are inherently unitary: each layer preserves the $\ell_2$ norm of the quantum state.
+This norm preservation imposes a structural constraint that has no direct analog in standard classical architectures and raises a natural question: \emph{can unitarity substitute for explicit regularization in enabling grokking?}
+
+We present evidence in this direction.
+We train 9-layer PQCs with 463 parameters on the task $(a + b) \bmod 23$ and observe grokking \emph{without any weight decay} in 5 of 20 random seeds.
+In contrast, classical transformers with 14{,}304 parameters require strong weight decay ($\lambda = 1.0$) to grok, and fail to generalize without it.
+The opposite effect of weight decay on the two architectures---beneficial for classical models, harmful for quantum circuits---suggests that the unitary structure of PQCs provides an implicit regularization that can serve a similar functional role to weight decay in classical training.
+
+Beyond the existence of quantum grokking, we study its mechanism through the lens of entanglement.
+We track the bipartite entanglement entropy (EE) of the circuit's quantum state during training and find that EE serves as a diagnostic for the generalization transition.
+Seeds that grok reach a ``sweet spot'' EE range of 3.1--4.1 at the grok step.
+Seeds whose EE overshoots above 4.2 exhibit a striking \emph{grok-then-ungrok} phenomenon: test accuracy rises sharply, then collapses as the circuit state becomes maximally entangled and loses its ability to encode useful structure.
+This observation connects grokking to entanglement phase transitions, extending recent tensor-network results \citep{wang2025grokking} to gate-based quantum circuits on modular arithmetic.
+
+Our contributions are:
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=4pt]
+\item \textbf{Quantum grokking without weight decay.} We demonstrate that 9-layer PQCs (463 parameters) grok modular addition with a 25\% rate across 20 seeds (Section~\ref{sec:exp-main}). Removing weight decay improves quantum test accuracy from 42.3\% to 68.7\% ($p = 0.002$), while eliminating classical grokking entirely (Section~\ref{sec:exp-wd}).
+\item \textbf{Entanglement entropy as a grokking diagnostic.} We identify an EE sweet-spot ($\EE \in [3.1, 4.1]$) that correlates with successful generalization and an overshoot regime ($\EE > 4.2$) that triggers catastrophic forgetting (Section~\ref{sec:exp-ee}).
+\item \textbf{Grok-then-ungrok phenomenon.} We report a case (seed~6) in which a circuit generalizes to 93.7\% test accuracy then collapses to 11.3\% as EE rises from 3.1 to 4.3---a new failure mode with a physically interpretable cause (Section~\ref{sec:exp-ee}).
+\item \textbf{Ablations.} Product-state circuits (no entanglement) fail entirely (${\sim}0.2\%$ test), and parameter-matched classical models ($d{=}4$, 444 params) reach only ${\sim}30\%$ training accuracy, confirming that entanglement is necessary and quantum circuits are more parameter-efficient (Section~\ref{sec:exp-ablation}).
+\end{enumerate}

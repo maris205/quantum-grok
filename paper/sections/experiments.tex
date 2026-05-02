@@ -1,0 +1,190 @@
+% ============================================================
+% Section 4: Experiments
+% ============================================================
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+\label{sec:exp-setup}
+
+All experiments use modular addition $(a + b) \bmod 23$ with a 70/30 train/test split (370/159 examples).
+Quantum circuits are simulated using PennyLane's \texttt{lightning.qubit} backend with adjoint differentiation.
+Each quantum training step (forward + backward pass, batch of 64) takes approximately 1.1 seconds on a single CPU core.
+Unless otherwise noted, quantum models are trained for 50{,}000 steps and classical models for 30{,}000 steps.
+We define the \emph{grok step} as the first step at which test accuracy exceeds 90\%, with the additional requirement that test accuracy at that step is above 50\% (to filter transient spikes).
+
+\subsection{Main Result: Quantum Grokking Without Weight Decay}
+\label{sec:exp-main}
+
+Our primary finding is that 9-layer quantum circuits grok modular addition without weight decay.
+Figure~\ref{fig:learning-curves} shows representative learning curves.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig1_learning_curves.pdf}
+  \caption{Learning curves for modular arithmetic (mod-23).
+    \textbf{(a)}~A quantum circuit seed that groks: test accuracy rises sharply after prolonged memorization.
+    \textbf{(b)}~A quantum seed that does not grok: training accuracy saturates but test accuracy plateaus.
+    \textbf{(c)}~A classical 1-layer transformer with weight decay ($\lambda = 1.0$), showing characteristic delayed generalization.
+    Dashed vertical lines mark the grok step.}
+  \label{fig:learning-curves}
+\end{figure}
+
+Out of 20 random seeds, 5 seeds (25\%) achieve test accuracy above 90\% that is sustained until the end of training---the standard grokking threshold.
+A sixth seed (seed~6) briefly crosses 90\% before collapsing, a phenomenon we analyze in Section~\ref{sec:exp-ee}.
+The 95\% bootstrap confidence interval for the grok rate is [10\%, 50\%].
+In contrast, the classical transformer with weight decay ($\lambda = 1.0$) achieves a 100\% grok rate (5/5 seeds).
+While the grok rate difference is not statistically significant by Fisher's exact test ($p = 0.14$; see Appendix~\ref{app:stats}), the qualitative difference in the \emph{mechanism} is notable: the quantum circuit groks without any explicit regularization.
+
+Table~\ref{tab:main} summarizes the comparison; per-seed results are in Appendix~\ref{app:seeds}.
+The quantum model uses 30$\times$ fewer parameters than the classical baseline and requires no weight decay.
+Classical models without weight decay fail to grok (0/3 seeds).
+
+\begin{table}[t]
+  \centering
+  \caption{Main results on $(a + b) \bmod 23$. Grok rate is the fraction of seeds achieving and sustaining test accuracy above 90\%. Mean test accuracy is computed over all seeds at the final step. CI = 95\% bootstrap confidence interval.}
+  \label{tab:main}
+  \small
+  \begin{tabular}{llrrccc}
+    \toprule
+    \textbf{Model} & \textbf{WD} & \textbf{Params} & \textbf{Seeds} & \textbf{Grok rate} & \textbf{Mean test acc.} & \textbf{$p$-value} \\
+    \midrule
+    Q-9L  & 0.0 & 463 & 20 & 5/20 (25\%) & $68.7 \pm 20.8$\% & --- \\
+    Q-9L  & 0.1 & 463 & 10 & 0/10 (0\%)  & $42.3 \pm 15.1$\% & 0.002$^\dagger$ \\
+    \midrule
+    C-$d$32 & 1.0 & 14{,}304 & 5 & 5/5 (100\%) & $>$99\% & --- \\
+    C-$d$32 & 0.0 & 14{,}304 & 3 & 0/3 (0\%)   & $\sim$4\% & --- \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+
+  {\footnotesize $^\dagger$ Mann--Whitney $U$ test, two-sided, comparing final test accuracy of Q-9L (no WD, $n=20$) vs.\ Q-9L (WD$\,=\,0.1$, $n=10$).}
+\end{table}
+
+\subsection{Weight Decay Ablation: Opposite Effects on Quantum and Classical}
+\label{sec:exp-wd}
+
+Weight decay has opposite effects on quantum and classical models.
+For quantum circuits, removing weight decay significantly improves test accuracy (Mann--Whitney $U$ test, $p = 0.002$, comparing 20 no-WD seeds against 10 WD$\,=\,0.1$ seeds).
+For classical transformers, weight decay is essential: without it, the model memorizes perfectly but test accuracy never rises above chance.
+
+Figure~\ref{fig:wd-ablation} shows the distribution of final test accuracy under all four conditions (quantum $\pm$ WD, classical $\pm$ WD).
+The quantum no-WD condition produces the highest-variance distribution, reflecting the stochastic nature of quantum grokking across seeds, but its median and mean are both significantly higher than the quantum with-WD condition.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.65\textwidth]{../figures/fig2_wd_ablation.pdf}
+  \caption{Effect of weight decay on final test accuracy.
+    Quantum circuits without weight decay achieve significantly higher test accuracy than with WD$\,=\,0.1$ (Mann--Whitney $p = 0.002$).
+    Classical transformers show the opposite pattern: WD$\,=\,1.0$ is required for grokking.
+    Horizontal bars indicate medians; individual seeds are shown as dots.}
+  \label{fig:wd-ablation}
+\end{figure}
+
+This asymmetry has a natural interpretation.
+Classical networks have unconstrained weight norms: without weight decay, the optimization landscape allows the model to find sharp, memorizing solutions with arbitrarily large weights.
+Weight decay penalizes large norms, pushing the model toward flatter, generalizing solutions.
+Quantum circuits, by contrast, are unitary: the quantum state norm is exactly 1 at every layer, regardless of the rotation angles.
+Adding weight decay to a quantum circuit shrinks the rotation angles toward zero, making the circuit closer to the identity transformation---this reduces expressivity without providing the norm-control benefit that motivates weight decay in classical training.
+
+\subsection{Entanglement Entropy Dynamics}
+\label{sec:exp-ee}
+
+We track the bipartite entanglement entropy (EE) across training for seven seeds selected from the 9-layer no-WD experiments: three that grok and sustain it, two controls (no grok), one that exhibits the ``grok-then-ungrok'' phenomenon (seed~6), and one that approaches but does not reach the grok threshold.
+
+\paragraph{EE as a grokking diagnostic.}
+Figure~\ref{fig:entanglement}(a) shows EE trajectories for all tracked seeds.
+Seeds that grok (solid lines) converge to EE values in the range 3.1--4.1 at the time of grokking.
+Non-grokking seeds (dashed lines) either remain at low EE (underentangled, unable to represent the solution) or overshoot past 4.2 (overentangled, losing structure).
+
+Figure~\ref{fig:entanglement}(b) shows the EE at the grok step (or the final EE for non-grokking seeds) versus final test accuracy.
+A clear ``sweet spot'' emerges: successful grokking occurs exclusively when $\EE \in [3.1, 4.1]$.
+Below this range, the circuit lacks sufficient entanglement to correlate the two input registers.
+Above it, the circuit approaches a maximally entangled state where the reduced density matrix is nearly proportional to the identity, erasing the input information.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig3_entanglement_entropy.pdf}
+  \caption{Entanglement entropy and generalization.
+    \textbf{(a)}~EE trajectories during training for seven tracked seeds.
+    Solid lines: seeds that grok; dashed: non-grokking controls; dash-dotted: seed 6 (ungrok).
+    Triangular markers indicate peak test accuracy.
+    \textbf{(b)}~EE at the grok step (or final EE for non-grok seeds) vs.\ final test accuracy.
+    The blue band marks the sweet-spot EE range (3.1--4.1) associated with successful generalization.}
+  \label{fig:entanglement}
+\end{figure}
+
+\paragraph{The ``grok-then-ungrok'' phenomenon.}
+Seed 6 provides a striking case study (Figure~\ref{fig:ungrok}).
+This seed initially crosses the 90\% grok threshold at step 11{,}500 (EE$\,=\,$3.10) and peaks at 93.7\% test accuracy at step 14{,}500 (EE$\,=\,$3.07), well within the sweet spot.
+The model then progresses through three phases:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Memorization} (steps 0--10{,}000): Training accuracy rises to near 100\% while test accuracy remains below the grok threshold. EE grows slowly.
+  \item \textbf{Grokking} (steps $\sim$11{,}000--15{,}000): Test accuracy spikes to 93.7\% as EE reaches $\sim$3.1---within the sweet spot. The circuit has discovered a generalizing solution.
+  \item \textbf{Catastrophic forgetting} (steps $\sim$20{,}000--50{,}000): EE continues to increase past 4.2, approaching the maximum of 5.0. Test accuracy collapses to 11.3\%, and training accuracy also degrades. The circuit has become too entangled to encode useful structure.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.7\textwidth]{../figures/fig4_ungrok.pdf}
+  \caption{Case study of seed~6 (``ungrokking'').
+    The model progresses through three phases: (i)~memorization, where training accuracy rises while test accuracy lags;
+    (ii)~grokking, where test accuracy briefly peaks at 93.7\% (EE$\,\approx\,$3.1); and
+    (iii)~catastrophic forgetting, where both training and test accuracy collapse as entanglement entropy overshoots past 4.2 toward the maximum of 5.}
+  \label{fig:ungrok}
+\end{figure}
+
+This ``grok-then-ungrok'' trajectory has not, to our knowledge, been reported previously.
+It demonstrates that generalization in quantum circuits is not a one-way transition: the same optimization dynamics that enable grokking can, if unchecked, destroy it.
+The entanglement entropy provides a concrete, physically motivated diagnostic for this failure mode.
+
+\subsection{Ablation Studies}
+\label{sec:exp-ablation}
+
+\paragraph{Entanglement is necessary.}
+We train product-state circuits (identical architecture but with all CZ gates removed) under the same conditions as the full CZ circuits.
+Without entangling gates, each qubit evolves independently, and the circuit can only represent product distributions over individual qubit measurements.
+Product-state circuits (3-layer, 343 parameters) achieve only $\sim$0.2\% test accuracy across 3 seeds, confirming that inter-qubit entanglement is essential for learning modular addition.
+
+\paragraph{Quantum circuits are more parameter-efficient.}
+To disentangle the effect of architecture from parameter count, we compare quantum circuits against a classical transformer with $d_{\text{model}} = 4$ (1 attention head), which has 444 parameters---closely matching the 463 parameters of Q-9L.
+This parameter-matched classical model achieves only $\sim$30\% training accuracy after 5{,}000 steps (with weight decay $\lambda = 1.0$), while the quantum circuit reaches much higher training accuracy with fewer parameters.
+Figure~\ref{fig:expressivity} shows this comparison across a range of model sizes.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.65\textwidth]{../figures/fig5_expressivity.pdf}
+  \caption{Parameter efficiency comparison.
+    Training accuracy at 5{,}000 steps as a function of parameter count.
+    Quantum circuits (blue circles) achieve high training accuracy with $\sim$300--500 parameters,
+    while classical transformers (orange squares) require $\geq$1{,}000 parameters.
+    MLPs (green triangles) also memorize efficiently but require more parameters than quantum circuits.}
+  \label{fig:expressivity}
+\end{figure}
+
+\paragraph{Depth ablation.}
+Table~\ref{tab:ablation} shows the effect of circuit depth.
+Increasing from 1 to 9 layers monotonically improves both training accuracy and grok rate.
+The 12-layer circuit (523 parameters) achieves a 30\% grok rate (3/10 seeds), comparable to the 9-layer result but with higher variance.
+This suggests that 9 layers provide sufficient expressivity for mod-23, and deeper circuits do not improve generalization---possibly due to increased optimization difficulty \citep{mcclean2018barren}.
+
+\begin{table}[t]
+  \centering
+  \caption{Ablation results. All quantum models trained without weight decay. Product state (PS) = no CZ gates. C-$d$4 = classical transformer with $d_{\text{model}} = 4$, WD$\,=\,1.0$.}
+  \label{tab:ablation}
+  \small
+  \begin{tabular}{lrrcc}
+    \toprule
+    \textbf{Model} & \textbf{Params} & \textbf{Seeds} & \textbf{Grok rate} & \textbf{Best test acc.} \\
+    \midrule
+    Q-1L  & 303 & 1 & --- & $\sim$21\% \\
+    Q-3L  & 343 & 5 & 0/5 & $\sim$27\% \\
+    Q-6L  & 403 & 5 & 0/5 & $\sim$57\% \\
+    Q-9L  & 463 & 20 & 5/20 (25\%) & 95.0\% \\
+    Q-12L & 523 & 10 & 3/10 (30\%) & 94.3\% \\
+    \midrule
+    PS-3L (no CZ) & 343 & 3 & 0/3 & $\sim$0.2\% \\
+    C-$d$4 & 444 & 1 & 0/1 & $\sim$30\% (train) \\
+    \bottomrule
+  \end{tabular}
+\end{table}

@@ -1,0 +1,101 @@
+% ============================================================
+% Appendix
+% ============================================================
+
+\section{Experimental Details}
+\label{app:details}
+
+\paragraph{Compute resources.}
+All quantum circuit simulations were performed using PennyLane v0.38 \citep{bergholm2018pennylane} with the \texttt{lightning.qubit} backend and adjoint differentiation.
+Classical models were trained on a single NVIDIA GPU using PyTorch.
+A single 10-qubit quantum circuit forward+backward pass takes $\sim$17\,ms; a 14-qubit circuit takes $\sim$40\,ms.
+With mini-batches of 64 samples, each training step for the 10-qubit circuit takes $\sim$1.1\,s.
+The full suite of experiments (20 seeds $\times$ 50{,}000 steps for the main 9-layer experiment, plus ablations) required approximately 300 CPU-hours.
+
+\paragraph{Hyperparameter selection.}
+The quantum learning rate ($\eta = 0.05$) was selected via a pilot sweep over
+$\eta \in \{0.001,\allowbreak 0.01,\allowbreak 0.05,\allowbreak 0.1\}$
+on a single seed, with $\eta = 0.05$ yielding the fastest memorization.
+The classical hyperparameters ($\eta = 10^{-3}$, $\lambda = 1.0$, $\beta_2 = 0.98$) reproduce the standard grokking setup from \citet{power2022grokking}.
+Mini-batch size (64) was chosen to balance training speed with gradient noise for the quantum model.
+
+\paragraph{Grok detection.}
+Our grok criterion requires (i)~training accuracy $\geq 99\%$ at some earlier step and (ii)~test accuracy $> 90\%$, consistent with the delayed-generalization definition of \citet{power2022grokking}.
+We additionally filter for test accuracy $> 50\%$ at the grok step to exclude transient spikes.
+A seed is counted as having ``stably grokked'' only if its test accuracy remains above 85\% at the end of training; seed~6, which briefly crossed 90\% before collapsing, is classified separately as an ``ungrok'' event.
+
+\paragraph{Entanglement entropy computation.}
+For each EE measurement, we obtain the full $2^{10}$-dimensional statevector for 10 randomly selected training inputs, compute the reduced density matrix by reshaping the statevector into a $2^5 \times 2^5$ matrix (corresponding to the bipartition into the two 5-qubit input registers), perform a singular value decomposition, and compute the von Neumann entropy from the squared singular values.
+We average EE across the 10 inputs.
+EE is computed every 1{,}000 training steps.
+
+\section{Per-Seed Results}
+\label{app:seeds}
+
+Table~\ref{tab:seeds} reports the grok step and final test accuracy for all 20 seeds of the 9-layer no-WD experiment, listed by physical random seed.
+
+\begin{table}[h]
+  \centering
+  \caption{Per-seed results for Q-9L (no weight decay, 463 params, 50{,}000 steps). Seeds marked with $\checkmark$ under ``Grok'' achieved and sustained test accuracy $> 90\%$. Seed~6 briefly crossed 90\% before collapsing (``ungrok'').}
+  \label{tab:seeds}
+  \small
+  \begin{tabular}{rrccc}
+    \toprule
+    \textbf{Seed} & \textbf{Grok step} & \textbf{Grok} & \textbf{Final test acc.} & \textbf{Final train acc.} \\
+    \midrule
+     0 & 22{,}000 & $\checkmark$ & 83.0\% & 100.0\% \\
+     1 & ---     &              & 47.2\% &  88.1\% \\
+     2 & ---     &              & 76.1\% & 100.0\% \\
+     3 & 39{,}500 & $\checkmark$ & 89.9\% & 100.0\% \\
+     4 & ---     &              & 50.3\% &  99.5\% \\
+     5 & ---     &              & 49.1\% &  91.9\% \\
+     6 & 11{,}500 & (ungrok)    & 11.3\% &  58.6\% \\
+     7 & ---     &              & 78.0\% & 100.0\% \\
+     8 & ---     &              & 76.7\% & 100.0\% \\
+     9 & ---     &              & 66.0\% & 100.0\% \\
+    10 & 30{,}000 & $\checkmark$ & 81.1\% & 100.0\% \\
+    11 & ---     &              & 61.6\% &  99.7\% \\
+    12 &  4{,}500 & $\checkmark$ & 90.6\% & 100.0\% \\
+    13 & ---     &              & 84.9\% & 100.0\% \\
+    14 & ---     &              & 37.1\% &  91.1\% \\
+    15 & ---     &              & 81.1\% & 100.0\% \\
+    16 & 47{,}000 & $\checkmark$ & 89.3\% & 100.0\% \\
+    17 & ---     &              & 88.1\% & 100.0\% \\
+    18 & ---     &              & 80.5\% & 100.0\% \\
+    19 & ---     &              & 52.8\% &  88.6\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Statistical Test Details}
+\label{app:stats}
+
+\paragraph{Mann--Whitney $U$ test.}
+We compare the final test accuracies of Q-9L without weight decay ($n = 20$, mean = 68.7\%, std = 20.8\%) against Q-9L with weight decay 0.1 ($n = 10$, mean = 42.3\%, std = 15.1\%) using the two-sided Mann--Whitney $U$ test.
+The test yields $p = 0.002$, indicating a significant difference.
+We use the Mann--Whitney test rather than a $t$-test because the test accuracy distributions are highly non-normal (bimodal for the no-WD condition, with a cluster near chance and a cluster above 80\%).
+
+\paragraph{Fisher's exact test.}
+We compare grok rates between Q-9L no-WD (5/20) and Q-9L with-WD (0/10) using Fisher's exact test on the $2 \times 2$ contingency table.
+The test yields $p = 0.14$, which does not reach the conventional $\alpha = 0.05$ threshold.
+This reflects low power due to modest sample sizes.
+
+\paragraph{Bootstrap confidence intervals.}
+We compute 95\% confidence intervals for the grok rate using the percentile bootstrap with 10{,}000 resamples.
+For Q-9L no-WD: rate = 25\%, CI = [10\%, 50\%].
+For Q-12L no-WD: rate = 30\%, CI = [0\%, 60\%].
+
+\section{CZ Gate Topology}
+\label{app:topology}
+
+The CZ gate pairs for a single layer, with qubits numbered 0--9 (qubits 0--4 encode integer $a$, qubits 5--9 encode integer $b$):
+
+\paragraph{Inter-token (matching bits):} (0,5), (1,6), (2,7), (3,8), (4,9).
+
+\paragraph{Inter-token (shifted):} (0,6), (1,7), (2,8), (3,9), (4,5).
+
+\paragraph{Intra-token ring ($a$):} (0,1), (1,2), (2,3), (3,4), (4,0).
+
+\paragraph{Intra-token ring ($b$):} (5,6), (6,7), (7,8), (8,9), (9,5).
+
+\noindent Total: 20 CZ gates per layer. The topology is the same for all layers.

@@ -1,0 +1,48 @@
+% ============================================================
+% Section 5: Analysis and Discussion
+% ============================================================
+\section{Analysis and Discussion}
+\label{sec:analysis}
+
+\paragraph{Why does unitarity regularize?}
+In a classical network, weight matrices $W$ can have arbitrarily large spectral norms $\|W\|_2$.
+Weight decay penalizes $\|W\|_F^2$, bounding the Lipschitz constant and encouraging flatter minima.
+In a unitary circuit, every layer has $\|U\|_2 = 1$ exactly.
+The circuit's Lipschitz constant with respect to input perturbations is bounded by construction, without any regularization penalty.
+This structural constraint limits the class of functions the circuit can implement, biasing it toward solutions with bounded complexity---a form of implicit regularization related to the norm-preservation ideas studied by \citet{neyshabur2017implicit} in the context of classical generalization theory.
+
+Concretely, for a PQC with $L$ layers and a linear readout, the end-to-end function $f(\bm{x}) = W \cdot \bm{z}(U(\bm{\theta})\ket{\psi_0(\bm{x})})$ has Jacobian norm bounded by $\|W\|_2$, since the quantum evolution preserves norms.
+The only source of unbounded growth is the classical readout head, which has far fewer parameters ($10 \times 23 = 230$ weights) than the full model.
+This is a much tighter implicit constraint than what weight decay imposes in a 14{,}304-parameter transformer.
+
+\paragraph{Why only 25\% grok rate?}
+The 25\% grok rate for Q-9L (with a 95\% CI of [10\%, 50\%]; Table~\ref{tab:main}) is lower than the 100\% rate of classical transformers with weight decay.
+Our entanglement entropy analysis suggests that this reflects the sensitivity of quantum optimization to initial conditions.
+The EE must reach the sweet spot of 3.1--4.1 for sustained grokking to occur; seeds whose EE trajectory undershoots or overshoots this range fail to generalize.
+Unlike weight decay, which deterministically drives classical models toward low-norm solutions, the unitary constraint does not impose a direction on optimization---it only limits the magnitude.
+The grokking outcome therefore depends on whether the random initialization leads the EE trajectory into the favorable range.
+
+\paragraph{The ``ungrokking'' phenomenon.}
+The grok-then-ungrok behavior of seed~6 (Section~\ref{sec:exp-ee}) reveals a failure mode specific to quantum circuits: continued optimization can push the entanglement entropy past the sweet spot, destroying a previously discovered generalizing solution.
+This is analogous to classical catastrophic forgetting, but with a concrete physical mechanism: as EE approaches the maximum ($n_A = 5$ bits), the reduced density matrix $\rho_A \to \frac{1}{2^5} I$, and the Pauli-$Z$ expectation values $\langle Z_i \rangle \to 0$ for all qubits.
+The readout head then receives a near-zero input regardless of the circuit input, making classification impossible.
+In seed~6, the EE rises from 3.10 at the grok step (step 11{,}500) to 4.29 by step 50{,}000, and test accuracy drops from 90.6\% to 11.3\%.
+
+This observation suggests that EE-guided training---for instance, adding a penalty when EE exceeds a threshold, or using EE as an early-stopping criterion---could improve the grok rate.
+We leave this direction for future work.
+
+\paragraph{Why 9 layers $\approx$ 12 layers?}
+The 9-layer and 12-layer circuits achieve comparable grok rates (25\% vs.\ 30\%, Table~\ref{tab:ablation}) despite the 12-layer circuit having 60 additional parameters.
+Two factors may explain this plateau.
+First, 9 layers may already provide sufficient expressivity for mod-23: with 20 CZ gates per layer and 9 layers, the circuit contains 180 entangling gates, which is more than enough to generate arbitrary entanglement patterns over 10 qubits.
+Second, deeper circuits may suffer from increased optimization difficulty.
+While we do not observe the exponential gradient decay characteristic of barren plateaus \citep{mcclean2018barren}---our circuits are shallow by quantum computing standards---the additional layers increase the path length through the parameter space, potentially introducing more saddle points and local minima.
+
+\paragraph{Limitations.}
+Our study has several limitations that should temper the conclusions drawn.
+(1)~We evaluate on a single task (mod-23 addition) and a single modulus. Scaling to larger moduli requires more qubits, which increases simulation cost exponentially.
+(2)~All experiments are performed on classical simulators, not quantum hardware. Noise and decoherence on real devices may qualitatively change the results.
+(3)~The 25\% grok rate, while statistically different from zero, is modest compared to 100\% for classical transformers with weight decay. The comparison is further complicated by the different parameter counts (463 vs.\ 14{,}304) and training setups.
+(4)~Fisher's exact test comparing quantum and classical grok rates does not reach significance ($p = 0.14$), due partly to small classical sample sizes.
+(5)~We do not provide a proof that unitarity is \emph{sufficient} for grokking; other properties of the quantum circuit (e.g., the CZ gate structure, the Hilbert space dimensionality) may also contribute.
+(6)~The EE sweet spot is identified from a small number of tracked seeds ($n = 7$) and should be validated with larger-scale experiments.

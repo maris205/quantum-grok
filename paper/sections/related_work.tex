@@ -1,0 +1,31 @@
+% ============================================================
+% Section 6: Related Work
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Grokking.}
+\citet{power2022grokking} first observed grokking on modular arithmetic tasks trained with small transformers.
+\citet{nanda2023progress} provided mechanistic interpretability of the learned algorithm, identifying it as a Fourier multiplication algorithm with three training phases.
+\citet{liu2023omnigrok} extended grokking beyond algorithmic data, showing it occurs in standard classification and regression tasks under appropriate regularization.
+\citet{theis2023understanding} analyzed the role of weight decay, showing it is the primary driver of the memorization-to-generalization transition.
+\citet{gromov2023grokking} demonstrated that two-layer fully connected networks can grok modular arithmetic under vanilla gradient descent with MSE loss, even without explicit regularization---a result that parallels our finding in the quantum domain, though the mechanisms differ (implicit bias of gradient descent on overparameterized networks vs.\ structural unitarity of quantum circuits).
+Recent theoretical work has connected grokking to phase transitions \citep{chen2024grokking}, margin maximization \citep{lyu2023dichotomy}, and norm separation dynamics, providing quantitative predictions for grokking delay.
+
+\paragraph{Quantum machine learning.}
+\citet{schuld2019quantum} and \citet{cerezo2021variational} provide foundational treatments of quantum machine learning and variational quantum algorithms.
+\citet{abbas2021power} studied the expressivity of quantum neural networks, showing that PQCs can generate function classes inaccessible to classical models of comparable size.
+\citet{mcclean2018barren} identified barren plateaus---exponential gradient decay in random quantum circuits---as a key trainability challenge, motivating the use of structured, shallow circuits as in our work.
+Generalization bounds for quantum models have been established by \citet{caro2022generalization}, who showed that generalization error scales as $\sqrt{T/N}$ for $T$ trainable gates and $N$ training samples, suggesting that low-parameter quantum circuits should generalize well from few examples.
+
+\paragraph{Entanglement and learning.}
+The connection between entanglement and machine learning has been explored in several contexts.
+\citet{wang2025grokking} demonstrated that grokking in matrix product state (MPS) models corresponds to an entanglement dynamical transition, establishing a direct link between entanglement entropy and generalization.
+Our work extends their observation from tensor-network models to gate-based quantum circuits and from binary classification to modular arithmetic.
+Unlike MPS models, where bond dimension controls entanglement as an explicit hyperparameter, entanglement in our PQCs emerges dynamically from the learned rotation angles and is not directly constrained.
+
+\paragraph{Implicit regularization.}
+The role of implicit biases in neural network generalization has been studied extensively.
+\citet{neyshabur2017implicit} showed that gradient descent on overparameterized networks converges to minimum-norm solutions, providing implicit regularization.
+Architectural constraints such as norm preservation on the residual stream \citep{morwani2025geometric} can bypass the memorization phase of grokking by restricting the function class.
+Our work identifies unitarity---the norm preservation inherent to quantum circuits---as a new form of implicit regularization for grokking, complementing these classical results.

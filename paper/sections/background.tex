@@ -1,0 +1,25 @@
+% ============================================================
+% Section 2: Background
+% ============================================================
+\section{Background}
+\label{sec:background}
+
+\paragraph{Grokking.}
+Grokking refers to delayed generalization: a model achieves near-perfect training accuracy early in optimization, yet test accuracy remains at chance for many additional steps before abruptly rising \citep{power2022grokking}.
+The canonical setting is modular arithmetic---learning $(a \circ b) \bmod p$ from a fraction of all $p^2$ input pairs.
+\citet{nanda2023progress} showed that small transformers learn a Fourier multiplication algorithm for this task, with \emph{weight decay} driving the memorization-to-generalization transition \citep{theis2023understanding}.
+
+\paragraph{Parameterized quantum circuits.}
+A parameterized quantum circuit (PQC) acts on $n$ qubits initialized in $\ket{0}^{\otimes n}$, applying parameterized rotations ($R_Y$, $R_Z$) interleaved with fixed entangling gates (e.g., CZ).
+After $L$ layers, Pauli-$Z$ expectation values are measured and fed into a classical readout head \citep{cerezo2021variational}.
+The circuit implements a unitary $U(\bm{\theta}) \in \mathrm{SU}(2^n)$; gradients are computed via adjoint differentiation \citep{jones2020efficient}.
+A key property is that each layer preserves the $\ell_2$ norm $\| \ket{\psi} \| = 1$ exactly---an intrinsic constraint with no classical analog.
+
+\paragraph{Entanglement entropy.}
+Given a bipartite split of $n$ qubits into subsystems $A$ and $B$, the entanglement entropy (EE) of a pure state $\ket{\psi}$ is the von Neumann entropy of the reduced density matrix:
+\begin{equation}
+  \label{eq:ee}
+  \EE = S(\rho_A) = -\tr\bigl(\rho_A \log_2 \rho_A\bigr), \quad \rho_A = \tr_B \ket{\psi}\bra{\psi}.
+\end{equation}
+EE ranges from 0 (product state) to $n_A = |A|$ (maximally entangled) and serves as an order parameter for quantum phase transitions \citep{eisert2010colloquium}.
+\citet{wang2025grokking} connected grokking in tensor-network models to an entanglement dynamical transition; we extend this to gate-based PQCs on modular arithmetic.

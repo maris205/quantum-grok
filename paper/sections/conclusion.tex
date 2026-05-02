@@ -1,0 +1,19 @@
+% ============================================================
+% Section 7: Conclusion
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have demonstrated that parameterized quantum circuits exhibit grokking on modular addition without weight decay---a setting where classical transformers fail to generalize entirely.
+The grok rate is modest (5/20 seeds), and the grokking-rate difference between quantum and classical does not reach statistical significance ($p = 0.14$).
+Yet the qualitative finding stands: unitarity provides enough implicit regularization for some seeds to discover generalizing solutions, and the mechanism differs fundamentally from the weight-decay-driven dynamics of classical grokking.
+
+Entanglement entropy emerged as a useful lens for understanding this transition.
+The sweet-spot range ($\EE \in [3.1, 4.1]$), the failure of product-state circuits, and the grok-then-ungrok trajectory of seed~6 collectively point to a picture in which quantum generalization requires \emph{sufficient but not excessive} entanglement between input registers.
+This parallels classical findings that connect generalization to intermediate-complexity representations, but provides a physically grounded and directly measurable quantity.
+
+These results open several concrete directions.
+\emph{Entanglement-guided training}---penalizing or clamping EE when it leaves the sweet spot---could convert the current 25\% grok rate into something approaching the 100\% rate of regularized classical models.
+\emph{Hardware experiments} on superconducting or trapped-ion processors with 10--14 qubits would test whether noise-induced decoherence disrupts the transition or acts as a natural regularizer.
+\emph{Scaling studies} on larger moduli and other algebraic tasks (multiplication, polynomials) would determine whether unitarity-as-regularization is task-specific or a general principle.
+Finally, \emph{mechanistic interpretability}---analyzing the Fourier structure of successful quantum circuits, as \citet{nanda2023progress} did for classical transformers---would clarify what algorithm the circuit discovers and why some seeds find it while others do not.
